@@ -1,25 +1,18 @@
 import 'package:flutter/material.dart';
 
 import 'collection_map.dart';
+import 'ecorio_repository.dart';
 import 'interest_store.dart';
+import 'models.dart';
 
 const green = Color(0xFF17634A);
-const guides = <(String, String, IconData)>[
-  ('Papel', 'Jornais, caixas e papelão', Icons.description_outlined),
-  ('Plástico', 'Garrafas e embalagens', Icons.water_drop_outlined),
-  ('Vidro', 'Garrafas e potes', Icons.wine_bar_outlined),
-  ('Metal', 'Latas e embalagens metálicas', Icons.inventory_2_outlined),
-  ('Eletrônicos', 'Cabos e equipamentos', Icons.devices_outlined),
-  (
-    'Pilhas e baterias',
-    'Pilhas e baterias portáteis',
-    Icons.battery_charging_full_outlined,
-  ),
-];
 
 class EcoRioApp extends StatelessWidget {
-  const EcoRioApp({super.key, this.interestStore});
+  const EcoRioApp({super.key, this.repository, this.interestStore});
+
+  final EcoRioRepository? repository;
   final InterestStore? interestStore;
+
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'EcoRio',
@@ -34,13 +27,16 @@ class EcoRioApp extends StatelessWidget {
       ),
       cardTheme: const CardThemeData(elevation: 0, color: Colors.white),
     ),
-    home: EcoHome(interestStore: interestStore),
+    home: EcoHome(repository: repository, interestStore: interestStore),
   );
 }
 
 class EcoHome extends StatefulWidget {
-  const EcoHome({super.key, this.interestStore});
+  const EcoHome({super.key, this.repository, this.interestStore});
+
+  final EcoRioRepository? repository;
   final InterestStore? interestStore;
+
   @override
   State<EcoHome> createState() => _EcoHomeState();
 }
@@ -49,15 +45,49 @@ class _EcoHomeState extends State<EcoHome> {
   int tab = 0, selectedPoint = 0;
   String query = '', category = 'Todos';
   final interests = <int>{};
+  late final EcoRioRepository repository;
   late final InterestStore interestStore;
+  EcoRioCatalog? catalog;
+  bool loadingCatalog = true;
   bool loadingInterests = true, savingInterests = false;
+  String? catalogError;
   String? storageError;
   final search = TextEditingController();
+
+  List<MaterialGuide> get materials => catalog?.materials ?? const [];
+  List<CollectionPoint> get points => catalog?.points ?? const [];
+  List<Campaign> get campaigns => catalog?.campaigns ?? const [];
+
   @override
   void initState() {
     super.initState();
+    repository = widget.repository ?? MemoryEcoRioRepository();
     interestStore = widget.interestStore ?? LocalInterestStore();
+    loadCatalog();
     loadInterests();
+  }
+
+  Future<void> loadCatalog() async {
+    setState(() {
+      loadingCatalog = true;
+      catalogError = null;
+    });
+    try {
+      final loaded = await repository.loadCatalog();
+      if (!mounted) return;
+      setState(() {
+        catalog = loaded;
+        if (selectedPoint >= loaded.points.length) selectedPoint = 0;
+        loadingCatalog = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        loadingCatalog = false;
+        catalogError =
+            'Não foi possível carregar os dados locais. Tente novamente.';
+      });
+    }
   }
 
   Future<void> loadInterests() async {
@@ -115,6 +145,22 @@ class _EcoHomeState extends State<EcoHome> {
     super.dispose();
   }
 
+  MaterialGuide? materialByName(String name) {
+    for (final material in materials) {
+      if (material.name == name) return material;
+    }
+    return null;
+  }
+
+  List<CollectionPoint> filteredPoints() {
+    if (category == 'Todos') return points;
+    final material = materialByName(category);
+    if (material == null) return const [];
+    return points
+        .where((point) => point.acceptsMaterial(material.id))
+        .toList();
+  }
+
   Widget heading(String eyebrow, String title, String subtitle) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -144,6 +190,7 @@ class _EcoHomeState extends State<EcoHome> {
       const SizedBox(height: 24),
     ],
   );
+
   Widget notice(String text) => Container(
     padding: const EdgeInsets.all(12),
     margin: const EdgeInsets.only(bottom: 18),
@@ -161,7 +208,7 @@ class _EcoHomeState extends State<EcoHome> {
     ),
   );
 
-  void openGuide((String, String, IconData) item) => showModalBottomSheet<void>(
+  void openGuide(MaterialGuide item) => showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
@@ -173,22 +220,20 @@ class _EcoHomeState extends State<EcoHome> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(item.$3, color: green, size: 42),
+              Icon(item.icon, color: green, size: 42),
               const SizedBox(height: 16),
               Text(
-                item.$1,
+                item.name,
                 style: const TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.bold,
                 ),
               ),
               const SizedBox(height: 8),
-              Text(item.$2),
+              Text(item.examples),
               const Divider(height: 32),
               Text(
-                guides.indexOf(item) >= 4
-                    ? 'Busque pontos especializados e confirme os tipos de resíduos aceitos. A plataforma Penso, Logo Destino, do IMA/SC, permite pesquisar por município e tipo de resíduo.'
-                    : 'Identifique o material e confirme as condições de recebimento com o serviço de coleta local. Materiais contaminados ou quebrados precisam de orientação específica.',
+                item.guidance,
                 style: const TextStyle(fontSize: 16, height: 1.6),
               ),
               const SizedBox(height: 20),
@@ -201,7 +246,8 @@ class _EcoHomeState extends State<EcoHome> {
                 onPressed: () {
                   Navigator.pop(context);
                   setState(() {
-                    category = item.$1;
+                    category = item.name;
+                    selectedPoint = 0;
                     tab = 2;
                   });
                 },
@@ -294,9 +340,11 @@ class _EcoHomeState extends State<EcoHome> {
   );
 
   Widget guide() {
-    final filtered = guides
+    final filtered = materials
         .where(
-          (g) => '${g.$1} ${g.$2}'.toLowerCase().contains(query.toLowerCase()),
+          (g) => '${g.name} ${g.examples}'.toLowerCase().contains(
+            query.toLowerCase(),
+          ),
         )
         .toList();
     return Column(
@@ -341,13 +389,13 @@ class _EcoHomeState extends State<EcoHome> {
               ),
               leading: CircleAvatar(
                 backgroundColor: const Color(0xFFE8F1DE),
-                child: Icon(g.$3, color: green),
+                child: Icon(g.icon, color: green),
               ),
               title: Text(
-                g.$1,
+                g.name,
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
-              subtitle: Text(g.$2),
+              subtitle: Text(g.examples),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => openGuide(g),
             ),
@@ -357,8 +405,11 @@ class _EcoHomeState extends State<EcoHome> {
     );
   }
 
-  Widget points() {
-    final available = !['Eletrônicos', 'Pilhas e baterias'].contains(category);
+  Widget pointsTab() {
+    final available = filteredPoints();
+    final safeIndex = available.isEmpty
+        ? 0
+        : selectedPoint.clamp(0, available.length - 1);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -378,14 +429,18 @@ class _EcoHomeState extends State<EcoHome> {
           ),
           items: [
             'Todos',
-            ...guides.map((g) => g.$1),
+            ...materials.map((g) => g.name),
           ].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-          onChanged: (v) => setState(() => category = v!),
+          onChanged: (v) => setState(() {
+            category = v!;
+            selectedPoint = 0;
+          }),
         ),
         const SizedBox(height: 20),
-        if (available) ...[
+        if (available.isNotEmpty) ...[
           CollectionMap(
-            selectedPoint: selectedPoint,
+            points: available,
+            selectedPoint: safeIndex,
             onSelectPoint: (value) => setState(() => selectedPoint = value),
           ),
           const SizedBox(height: 16),
@@ -405,21 +460,19 @@ class _EcoHomeState extends State<EcoHome> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Ponto demonstrativo ${selectedPoint + 1}',
+                    available[safeIndex].name,
                     style: const TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                   const SizedBox(height: 10),
-                  const Text(
-                    'Materiais: papel, plástico, vidro e metal.\nEndereço e horário: ainda não cadastrados.',
-                    style: TextStyle(height: 1.7),
+                  Text(
+                    'Materiais: ${available[safeIndex].materialsLabel}.\n${available[safeIndex].addressHours}',
+                    style: const TextStyle(height: 1.7),
                   ),
                   const SizedBox(height: 12),
-                  const Text(
-                    'A equipe confirmará os dados com os responsáveis antes de publicar locais reais.',
-                  ),
+                  Text(available[safeIndex].note),
                 ],
               ),
             ),
@@ -435,7 +488,7 @@ class _EcoHomeState extends State<EcoHome> {
     );
   }
 
-  Widget campaigns() => Column(
+  Widget campaignsTab() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       heading(
@@ -454,7 +507,7 @@ class _EcoHomeState extends State<EcoHome> {
           child: const Text('Tentar novamente'),
         ),
       ],
-      for (int i = 0; i < 2; i++)
+      for (final campaign in campaigns)
         Card(
           child: Padding(
             padding: const EdgeInsets.all(20),
@@ -477,24 +530,18 @@ class _EcoHomeState extends State<EcoHome> {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  i == 0
-                      ? 'Dia de separar e aprender'
-                      : 'Eletrônicos com destino',
+                  campaign.title,
                   style: const TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
                 const SizedBox(height: 10),
-                Text(
-                  i == 0
-                      ? 'Proposta de encontro educativo sobre os materiais do dia a dia.'
-                      : 'Proposta de ação para divulgar pontos especializados de recebimento.',
-                ),
+                Text(campaign.description),
                 const SizedBox(height: 12),
-                const Text(
-                  'Data e local a definir',
-                  style: TextStyle(color: Colors.black54),
+                Text(
+                  campaign.scheduleLabel,
+                  style: const TextStyle(color: Colors.black54),
                 ),
                 const SizedBox(height: 16),
                 OutlinedButton.icon(
@@ -503,12 +550,14 @@ class _EcoHomeState extends State<EcoHome> {
                           savingInterests ||
                           storageError != null
                       ? null
-                      : () => toggleInterest(i),
+                      : () => toggleInterest(campaign.id),
                   icon: Icon(
-                    interests.contains(i) ? Icons.check : Icons.bookmark_border,
+                    interests.contains(campaign.id)
+                        ? Icons.check
+                        : Icons.bookmark_border,
                   ),
                   label: Text(
-                    interests.contains(i)
+                    interests.contains(campaign.id)
                         ? 'Interesse salvo neste dispositivo'
                         : 'Tenho interesse',
                   ),
@@ -519,6 +568,30 @@ class _EcoHomeState extends State<EcoHome> {
         ),
     ],
   );
+
+  Widget bodyContent() {
+    if (loadingCatalog) {
+      return const Padding(
+        padding: EdgeInsets.only(top: 80),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (catalogError != null) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 40),
+        child: Column(
+          children: [
+            notice(catalogError!),
+            TextButton(
+              onPressed: loadCatalog,
+              child: const Text('Tentar novamente'),
+            ),
+          ],
+        ),
+      );
+    }
+    return [home, guide, pointsTab, campaignsTab][tab]();
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -549,7 +622,7 @@ class _EcoHomeState extends State<EcoHome> {
         child: SingleChildScrollView(
           key: ValueKey(tab),
           padding: const EdgeInsets.all(22),
-          child: [home, guide, points, campaigns][tab](),
+          child: bodyContent(),
         ),
       ),
     ),

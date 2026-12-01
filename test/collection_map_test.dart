@@ -1,4 +1,5 @@
 import 'package:ecorio/collection_map.dart';
+import 'package:ecorio/ecorio_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +13,7 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: CollectionMap(
+            points: demoCatalog.points,
             selectedPoint: 0,
             onSelectPoint: (value) => selected = value,
             loadTiles: false,

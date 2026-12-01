@@ -15,7 +15,7 @@ class LocalInterestStore implements InterestStore {
     return values
         .map(int.tryParse)
         .whereType<int>()
-        .where((id) => id >= 0 && id < 2)
+        .where((id) => id >= 0)
         .toSet();
   }
 
