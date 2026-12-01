@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ecorio/ecorio_app.dart';
+import 'package:ecorio/ecorio_repository.dart';
 import 'package:ecorio/interest_store.dart';
 
 class MemoryInterestStore implements InterestStore {
@@ -19,7 +20,12 @@ void main() {
   testWidgets('Busca por material e filtro sem ponto cadastrado', (
     tester,
   ) async {
-    await tester.pumpWidget(EcoRioApp(interestStore: MemoryInterestStore()));
+    await tester.pumpWidget(
+      EcoRioApp(
+        repository: MemoryEcoRioRepository(),
+        interestStore: MemoryInterestStore(),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Guia'));
     await tester.pumpAndSettle();
@@ -37,7 +43,12 @@ void main() {
     tester,
   ) async {
     final store = MemoryInterestStore();
-    await tester.pumpWidget(EcoRioApp(interestStore: store));
+    await tester.pumpWidget(
+      EcoRioApp(
+        repository: MemoryEcoRioRepository(),
+        interestStore: store,
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Campanhas'));
     await tester.pumpAndSettle();
@@ -46,7 +57,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.values, {0});
     await tester.pumpWidget(const SizedBox());
-    await tester.pumpWidget(EcoRioApp(interestStore: store));
+    await tester.pumpWidget(
+      EcoRioApp(
+        repository: MemoryEcoRioRepository(),
+        interestStore: store,
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Campanhas'));
     await tester.pumpAndSettle();
@@ -59,7 +75,12 @@ void main() {
   });
   testWidgets('Falha ao salvar mantém a seleção anterior', (tester) async {
     final store = MemoryInterestStore()..failSave = true;
-    await tester.pumpWidget(EcoRioApp(interestStore: store));
+    await tester.pumpWidget(
+      EcoRioApp(
+        repository: MemoryEcoRioRepository(),
+        interestStore: store,
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Campanhas'));
     await tester.pumpAndSettle();

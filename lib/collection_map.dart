@@ -3,19 +3,21 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'models.dart';
+
 // Geographic center from CISAMAVI's Rio do Sul municipal profile.
 const rioDoSulCenter = LatLng(-27.215314, -49.640836);
-// Positions exist only to demonstrate marker selection; these are not services.
-const demoLocations = [LatLng(-27.2140, -49.6430), LatLng(-27.2180, -49.6360)];
 
 class CollectionMap extends StatefulWidget {
   const CollectionMap({
     super.key,
+    required this.points,
     required this.selectedPoint,
     required this.onSelectPoint,
     this.loadTiles = true,
   });
 
+  final List<CollectionPoint> points;
   final int selectedPoint;
   final ValueChanged<int> onSelectPoint;
   // Allows deterministic widget tests without requesting remote tiles.
@@ -87,9 +89,9 @@ class _CollectionMapState extends State<CollectionMap> {
                 ),
               MarkerLayer(
                 markers: [
-                  for (int i = 0; i < demoLocations.length; i++)
+                  for (int i = 0; i < widget.points.length; i++)
                     Marker(
-                      point: demoLocations[i],
+                      point: widget.points[i].location,
                       width: 56,
                       height: 56,
                       child: IconButton.filledTonal(
