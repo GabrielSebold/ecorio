@@ -1,0 +1,32 @@
+ECORIO - ENTREGA FINAL - 01/12/2026
+Equipe: Gabriel Sebold dos Santos e Leonardo Casa Nova
+Professor: Sandro Alencar Fernandes
+
+ARQUIVOS PARA O CLASSROOM
+1. 01_Documentacao_final.pdf
+2. planejamento_original/ (documentos da primeira entrega)
+3. 02_Apresentacao_final.pptx ou 02_Apresentacao_final.pdf
+4. 04_Video_apresentacao.mp4 (aproximadamente 2min33s)
+5. Link: https://github.com/GabrielSebold/ecorio
+
+APOIO PARA A DUPLA
+03_Roteiro_do_video.pdf contém as falas para ensaio ou regravação.
+O vídeo utiliza narração sintética em português, identificada na imagem.
+Os prints são capturas da versão web atual.
+O pacote ZIP inclui o código-fonte e uma prévia web compilada.
+Para abrir a prévia: executar Abrir-EcoRio.ps1 na raiz do pacote extraído.
+Alternativa: python -m http.server 8765 --bind 127.0.0.1 --directory preview_web
+Depois, acessar http://127.0.0.1:8765
+
+ESTADO REAL
+O interesse nas campanhas agora fica salvo localmente entre acessos.
+Análise sem problemas, quatro testes aprovados e build web concluído.
+Pontos e campanhas são fictícios. Não há notificações agendadas.
+Não foram realizadas entrevistas, validação externa ou medição de impacto.
+O Android SDK está ausente: não há APK nem teste em Android comprovado.
+Essas pendências aparecem na documentação e na apresentação.
+
+ENVIO
+O envio ao Classroom não foi realizado por esta preparação.
+Conferir a atividade, anexar os arquivos e incluir o link do GitHub.
+Todos os integrantes devem marcar a atividade como entregue, conforme o enunciado.

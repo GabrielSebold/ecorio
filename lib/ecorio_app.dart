@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'collection_map.dart';
+import 'interest_store.dart';
 
 const green = Color(0xFF17634A);
 const guides = <(String, String, IconData)>[
@@ -17,7 +18,8 @@ const guides = <(String, String, IconData)>[
 ];
 
 class EcoRioApp extends StatelessWidget {
-  const EcoRioApp({super.key});
+  const EcoRioApp({super.key, this.interestStore});
+  final InterestStore? interestStore;
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'EcoRio',
@@ -32,12 +34,13 @@ class EcoRioApp extends StatelessWidget {
       ),
       cardTheme: const CardThemeData(elevation: 0, color: Colors.white),
     ),
-    home: const EcoHome(),
+    home: EcoHome(interestStore: interestStore),
   );
 }
 
 class EcoHome extends StatefulWidget {
-  const EcoHome({super.key});
+  const EcoHome({super.key, this.interestStore});
+  final InterestStore? interestStore;
   @override
   State<EcoHome> createState() => _EcoHomeState();
 }
@@ -46,7 +49,66 @@ class _EcoHomeState extends State<EcoHome> {
   int tab = 0, selectedPoint = 0;
   String query = '', category = 'Todos';
   final interests = <int>{};
+  late final InterestStore interestStore;
+  bool loadingInterests = true, savingInterests = false;
+  String? storageError;
   final search = TextEditingController();
+  @override
+  void initState() {
+    super.initState();
+    interestStore = widget.interestStore ?? LocalInterestStore();
+    loadInterests();
+  }
+
+  Future<void> loadInterests() async {
+    setState(() {
+      loadingInterests = true;
+      storageError = null;
+    });
+    try {
+      final saved = await interestStore.load();
+      if (!mounted) return;
+      setState(() {
+        interests
+          ..clear()
+          ..addAll(saved);
+        loadingInterests = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        loadingInterests = false;
+        storageError = 'Não foi possível ler seus interesses. Tente novamente.';
+      });
+    }
+  }
+
+  Future<void> toggleInterest(int id) async {
+    final next = {...interests};
+    if (!next.add(id)) next.remove(id);
+    setState(() => savingInterests = true);
+    try {
+      await interestStore.save(next);
+      if (!mounted) return;
+      setState(() {
+        interests
+          ..clear()
+          ..addAll(next);
+        savingInterests = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => savingInterests = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Não foi possível salvar. Seu interesse não foi alterado. Tente novamente.',
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   void dispose() {
     search.dispose();
@@ -226,7 +288,7 @@ class _EcoHomeState extends State<EcoHome> {
       ),
       const SizedBox(height: 20),
       notice(
-        'Protótipo acadêmico · Entrega 1. Pontos e campanhas são fictícios. Não utilize esses dados para deslocamentos.',
+        'Protótipo acadêmico · Entrega final. Pontos e campanhas são fictícios. Não utilize esses dados para deslocamentos.',
       ),
     ],
   );
@@ -382,8 +444,16 @@ class _EcoHomeState extends State<EcoHome> {
         'Uma agenda para aproximar a comunidade da reciclagem.',
       ),
       notice(
-        'Campanhas fictícias, sem data ou local confirmados. A seleção fica apenas na memória desta sessão; não envia notificações.',
+        'Campanhas fictícias, sem data ou local confirmados. Seus interesses ficam salvos neste dispositivo. Não há envio de notificações. Ao limpar os dados do aplicativo ou navegador, as seleções são apagadas.',
       ),
+      if (loadingInterests) const LinearProgressIndicator(),
+      if (storageError != null) ...[
+        notice(storageError!),
+        TextButton(
+          onPressed: loadInterests,
+          child: const Text('Tentar novamente'),
+        ),
+      ],
       for (int i = 0; i < 2; i++)
         Card(
           child: Padding(
@@ -428,17 +498,18 @@ class _EcoHomeState extends State<EcoHome> {
                 ),
                 const SizedBox(height: 16),
                 OutlinedButton.icon(
-                  onPressed: () => setState(() {
-                    if (!interests.add(i)) {
-                      interests.remove(i);
-                    }
-                  }),
+                  onPressed:
+                      loadingInterests ||
+                          savingInterests ||
+                          storageError != null
+                      ? null
+                      : () => toggleInterest(i),
                   icon: Icon(
                     interests.contains(i) ? Icons.check : Icons.bookmark_border,
                   ),
                   label: Text(
                     interests.contains(i)
-                        ? 'Interesse marcado nesta sessão'
+                        ? 'Interesse salvo neste dispositivo'
                         : 'Tenho interesse',
                   ),
                 ),
@@ -464,7 +535,7 @@ class _EcoHomeState extends State<EcoHome> {
           padding: EdgeInsets.only(right: 18),
           child: Center(
             child: Text(
-              'ENTREGA 1',
+              'PROTÓTIPO FINAL',
               style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
             ),
           ),
